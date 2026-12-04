@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # LifePilot AI
 
 **Your Personal AI Chief of Staff**
@@ -363,3 +364,7 @@ Additional project documentation:
 ---
 
 **LifePilot AI — Your Personal AI Chief of Staff.**
+=======
+# LifePilot-AI
+An AI-powered personal chief of staff that helps users manage tasks, schedules, reminders and communications.
+>>>>>>> 0e538c5f6d693ae8bbd479596b9dc132bdafd290
