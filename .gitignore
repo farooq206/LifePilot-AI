@@ -1,0 +1,33 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Database and backups (your personal data stays on your machine)
+*.db
+*.sqlite3
+backend/database/backups/
+
+# Node
+node_modules/
+dist/
+
+# Logs, archives, coverage
+*.log
+*.zip
+coverage/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db

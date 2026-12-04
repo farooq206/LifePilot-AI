@@ -1,0 +1,4 @@
+# Keep line endings consistent between Windows, macOS and Linux
+* text=auto
+*.png binary
+*.db binary
