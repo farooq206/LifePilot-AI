@@ -1,5 +1,5 @@
 """
-Every prompt LifePilot AI sends to Gemini lives here, as plain functions.
+Every prompt LifePilot AI sends to the local AI service lives here, as plain functions.
 Keeping them in one place makes the AI's behaviour easy to read and test.
 """
 

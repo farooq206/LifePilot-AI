@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.services.chat_history import conversation_exists, get_messages, save_exchange
-from app.services.gemini_service import generate_ai_response
+from app.services.ai_service import generate_ai_response
 from app.services.memory_service import get_memories, save_memory
 from app.services.prompts import build_chat_prompt
 from app.services.workspace_context import WorkspaceSnapshot, build_workspace_context

@@ -9,7 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.services.gemini_service import generate_ai_response
+from app.services.ai_service import generate_ai_response
 from app.services.memory_service import get_memories
 from app.services.prompts import (
     EMAIL_TONES,

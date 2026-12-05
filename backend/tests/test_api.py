@@ -10,7 +10,7 @@ try:
     from fastapi.testclient import TestClient
 
     from app.main import app
-    from app.services.gemini_service import AIServiceError
+    from app.services.ai_service import AIServiceError
 
     HAVE_FASTAPI = True
 except Exception:  # pragma: no cover

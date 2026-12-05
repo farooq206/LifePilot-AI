@@ -1,0 +1,99 @@
+
+"""Local AI service powered by Ollama."""
+
+import json
+import socket
+import urllib.error
+import urllib.request
+
+from app.core.config import (
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
+    OLLAMA_TIMEOUT_SECONDS,
+)
+
+
+class AIServiceError(Exception):
+    """Raised when the AI cannot answer."""
+
+    def __init__(self, message: str, status_code: int = 503):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def is_configured() -> bool:
+    """Check whether the Ollama endpoint and model are configured."""
+    return bool(OLLAMA_BASE_URL and OLLAMA_MODEL)
+
+
+def generate_ai_response(prompt: str) -> str:
+    """Generate a response using the locally running Ollama model."""
+
+    if not is_configured():
+        raise AIServiceError(
+            "Local AI is not configured correctly.",
+            503,
+        )
+
+    payload = {
+        "model": OLLAMA_MODEL,
+        "prompt": prompt,
+        "stream": False,
+    }
+
+    request = urllib.request.Request(
+        url=f"{OLLAMA_BASE_URL}/api/generate",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(
+            request,
+            timeout=OLLAMA_TIMEOUT_SECONDS,
+        ) as response:
+            result = json.loads(response.read().decode("utf-8"))
+
+        reply = (result.get("response") or "").strip()
+
+        if not reply:
+            raise AIServiceError(
+                "The local AI returned an empty response. Please try again.",
+                503,
+            )
+
+        return reply
+
+    except AIServiceError:
+        raise
+
+    except (socket.timeout, TimeoutError) as error:
+        print("OLLAMA TIMEOUT:", str(error)[:300])
+        raise AIServiceError(
+            "The AI took too long to respond. Please try again.",
+            504,
+        ) from error
+
+    except urllib.error.HTTPError as error:
+        details = error.read().decode("utf-8", errors="replace")
+        print("OLLAMA HTTP ERROR:", error.code, details[:300])
+        raise AIServiceError(
+            "The local AI service returned an error. Check that Ollama is running and the model is installed.",
+            503,
+        ) from error
+
+    except urllib.error.URLError as error:
+        print("OLLAMA CONNECTION ERROR:", str(error)[:300])
+        raise AIServiceError(
+            "Cannot connect to Ollama. Make sure Ollama is running on this computer.",
+            503,
+        ) from error
+
+    except (json.JSONDecodeError, OSError, ValueError) as error:
+        print("OLLAMA ERROR:", type(error).__name__, str(error)[:300])
+        raise AIServiceError(
+            "Something went wrong while generating the AI response.",
+            503,
+        ) from error

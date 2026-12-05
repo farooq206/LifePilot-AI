@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import ai_tools, chat, conversations, memories
 from app.core.config import APP_NAME, CORS_ORIGINS
-from app.services.gemini_service import AIServiceError, is_configured
+from app.services.ai_service import AIServiceError, is_configured
 from database.database import get_connection, initialize_database
 
 
