@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import AiResult from '../components/AiResult';
 import { MonthView, WeekView } from '../components/CalendarViews';
 import { categoryClass } from '../utils/calendar';
 import PageHeader from '../components/PageHeader';
 import { useAiAction } from '../hooks/useAiAction';
-import { logActivity } from '../utils/activityLogger';
+import { useWorkspace, useWorkspaceCollection } from '../context/useWorkspace';
 import { eventsByDate, upcomingEvents } from '../utils/analytics';
 import {
   addDays, describeMinutes, eventStamp, formatDay, formatTime,
   minutesUntil, nowStamp, toDateString, weekDays,
 } from '../utils/dates';
-import { readList, STORAGE_KEYS, writeList } from '../utils/storage';
+import { createId } from '../utils/id';
 import { getWorkspaceSnapshot } from '../utils/workspaceSnapshot';
 
 const CATEGORIES = ['Meeting', 'Personal', 'Deadline', 'Study', 'Other'];
@@ -40,7 +40,9 @@ function Calendar() {
   const todayDate = new Date();
   const today = toDateString(todayDate);
 
-  const [events, setEvents] = useState(() => readList(STORAGE_KEYS.events));
+  const [events, setEvents] = useWorkspaceCollection('events');
+  const workspace = useWorkspace();
+  const { logActivity } = workspace;
   const [view, setView] = useState('month');
   const [cursor, setCursor] = useState(todayDate);
   const [selectedDate, setSelectedDate] = useState(today);
@@ -50,9 +52,6 @@ function Calendar() {
   const [formError, setFormError] = useState('');
   const schedule = useAiAction('/ai/schedule-day', 'schedule');
 
-  useEffect(() => {
-    writeList(STORAGE_KEYS.events, events);
-  }, [events]);
 
   const filtered = useMemo(
     () => events.filter(event => categoryFilter === 'All' || (event.category || 'Other') === categoryFilter),
@@ -108,7 +107,7 @@ function Calendar() {
       setEvents(current => current.map(item => item.id === editingId ? { ...item, ...form, title } : item));
       logActivity('Event updated', 'Calendar', details);
     } else {
-      setEvents(current => [...current, { id: Date.now(), ...form, title }]);
+      setEvents(current => [...current, { id: createId(), ...form, title }]);
       logActivity('Event created', 'Calendar', details);
     }
 
@@ -275,7 +274,7 @@ function Calendar() {
             <button
               className="lp-btn lp-btn-primary lp-btn-small"
               disabled={schedule.loading}
-              onClick={() => schedule.run({ workspace: getWorkspaceSnapshot(), date: selectedDate })}
+              onClick={() => schedule.run({ workspace: getWorkspaceSnapshot(workspace), date: selectedDate })}
             >
               {schedule.loading ? 'Planning…' : '✧ Suggest my schedule'}
             </button>

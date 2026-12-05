@@ -1,13 +1,15 @@
-
-import {
+﻿import {
   BrowserRouter,
   Routes,
   Route,
-  Navigate
+  Navigate,
 } from 'react-router-dom';
 
+import { AuthProvider } from './context/AuthContext';
+import { WorkspaceProvider } from './context/WorkspaceContext';
+import ProtectedRoute from './components/ProtectedRoute';
+import AuthPage from './pages/AuthPage';
 import Layout from './layouts/Layout';
-
 import Dashboard from './pages/Dashboard';
 import Assistant from './pages/Assistant';
 import Tasks from './pages/Tasks';
@@ -20,20 +22,27 @@ import Memory from './pages/Memory';
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/assistant" element={<Assistant />} />
-          <Route path="/tasks" element={<Tasks />} />
-          <Route path="/calendar" element={<Calendar />} />
-          <Route path="/email" element={<EmailAssistant />} />
-          <Route path="/approvals" element={<Approvals />} />
-          <Route path="/activity" element={<Activity />} />
-          <Route path="/memory" element={<Memory />} />
-        </Route>
-
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <AuthProvider>
+        <WorkspaceProvider>
+          <Routes>
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route element={<ProtectedRoute />}>
+              <Route element={<Layout />}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/assistant" element={<Assistant />} />
+                <Route path="/tasks" element={<Tasks />} />
+                <Route path="/calendar" element={<Calendar />} />
+                <Route path="/email" element={<EmailAssistant />} />
+                <Route path="/approvals" element={<Approvals />} />
+                <Route path="/activity" element={<Activity />} />
+                <Route path="/memory" element={<Memory />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </WorkspaceProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

@@ -1,30 +1,61 @@
+
 import { API_URL } from '../config.js';
+
+function getCsrfToken() {
+  const cookie = document.cookie
+    .split('; ')
+    .find(item => item.startsWith('lifepilot_csrf='));
+
+  return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : null;
+}
 
 // Calls the backend and always throws a readable Error on failure.
 export async function apiRequest(path, { method = 'GET', body } = {}) {
+  const requestMethod = method.toUpperCase();
+  const headers = {};
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(requestMethod)) {
+    const csrfToken = getCsrfToken();
+
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
+  }
+
   let response;
 
   try {
     response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      method: requestMethod,
+      credentials: 'include',
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error('Cannot reach the LifePilot AI backend. Check that it is running.');
+    throw new Error(
+      'Cannot reach the LifePilot AI backend. Check that it is running.'
+    );
   }
 
   let data = null;
+
   try {
     data = await response.json();
   } catch {
-    // empty or non-JSON response
+    // Empty or non-JSON response.
   }
 
   if (!response.ok) {
     const detail = data?.detail;
+
     throw new Error(
-      typeof detail === 'string' ? detail : 'Something went wrong. Please try again.'
+      typeof detail === 'string'
+        ? detail
+        : 'Something went wrong. Please try again.'
     );
   }
 

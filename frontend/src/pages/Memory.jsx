@@ -1,8 +1,8 @@
 
 import { useEffect, useState } from 'react';
 import PageHeader from '../components/PageHeader';
-import { API_URL } from '../config';
-import { logActivity } from '../utils/activityLogger';
+import { apiRequest } from '../utils/api';
+import { useWorkspace } from '../context/useWorkspace';
 
 function Memory() {
   const [memories, setMemories] = useState([]);
@@ -18,18 +18,12 @@ function Memory() {
   const [editText, setEditText] = useState('');
   const [updating, setUpdating] = useState(false);
 
-  const API = API_URL;
+  const { logActivity } = useWorkspace();
 
   async function loadMemories() {
     try {
       setError('');
-      const response = await fetch(`${API}/memories`);
-
-      if (!response.ok) {
-        throw new Error('Could not load memories.');
-      }
-
-      const data = await response.json();
+      const data = await apiRequest('/memories');
       setMemories(data);
     } catch (err) {
       setError(err.message);
@@ -43,13 +37,7 @@ function Memory() {
 
     async function fetchMemories() {
       try {
-        const response = await fetch(`${API}/memories`);
-
-        if (!response.ok) {
-          throw new Error('Could not load memories.');
-        }
-
-        const data = await response.json();
+        const data = await apiRequest('/memories');
 
         if (active) {
           setMemories(data);
@@ -71,7 +59,7 @@ function Memory() {
     return () => {
       active = false;
     };
-  }, [API]);
+  }, []);
 
   const filteredMemories = memories.filter(item =>
     item.memory.toLowerCase().includes(searchTerm.toLowerCase())
@@ -88,21 +76,7 @@ function Memory() {
       setError('');
       setNotice('');
 
-      const response = await fetch(`${API}/memories`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          memory: newMemory.trim()
-        })
-      });
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.detail || 'Could not save memory.');
-      }
+      const result = await apiRequest('/memories', { method: 'POST', body: { memory: newMemory.trim() } });
 
       if (result.duplicate) {
         setNotice('You have already saved this memory.');
@@ -144,20 +118,7 @@ function Memory() {
       setUpdating(true);
       setError('');
 
-      const response = await fetch(`${API}/memories/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          memory: editText.trim()
-        })
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.detail || 'Could not update memory.');
-      }
+      await apiRequest(`/memories/${id}`, { method: 'PUT', body: { memory: editText.trim() } });
 
       logActivity('Memory updated', 'Memory', editText.trim().slice(0, 80));
       setEditingId(null);
@@ -181,13 +142,7 @@ function Memory() {
     try {
       setError('');
 
-      const response = await fetch(`${API}/memories/${id}`, {
-        method: 'DELETE'
-      });
-
-      if (!response.ok) {
-        throw new Error('Could not delete memory.');
-      }
+      await apiRequest(`/memories/${id}`, { method: 'DELETE' });
 
       if (editingId === id) {
         handleCancelEdit();

@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import ai_tools, chat, conversations, memories
+from app.api import ai_tools, auth, chat, conversations, memories, workspace
 from app.core.config import APP_NAME, CORS_ORIGINS
 from app.services.ai_service import AIServiceError, is_configured
 from database.database import get_connection, initialize_database
@@ -35,10 +35,11 @@ app.add_middleware(
 )
 
 app.include_router(chat.router)
+app.include_router(auth.router)
 app.include_router(conversations.router)
 app.include_router(memories.router)
 app.include_router(ai_tools.router)
-
+app.include_router(workspace.router)
 
 @app.exception_handler(AIServiceError)
 async def ai_error_handler(request: Request, error: AIServiceError):

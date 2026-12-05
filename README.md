@@ -1,370 +1,76 @@
-<<<<<<< HEAD
 # LifePilot AI
 
-**Your Personal AI Chief of Staff**
+**A personal staff for everyone.** LifePilot AI brings tasks, calendar events, email drafts, approvals, activity, memories, and AI planning into one private workspace per account—helping make everyday life admin easier to manage.
 
-LifePilot AI is an AI-powered personal productivity assistant that helps users manage tasks, calendar events, email drafts, approvals, and daily activities from one workspace.
+## Run it locally on Windows
 
-It combines a productivity dashboard with an AI assistant powered by Google Gemini. The assistant can use workspace information to provide relevant answers, summarize information, and help users plan their day.
+You need Python 3.11+, Node.js 20+, and npm.
 
-> Ask "What should I focus on today?" and LifePilot AI can review your tasks, today's events, and pending approvals to suggest an organized plan.
+### 1. Start the backend
 
-## Features
+Open PowerShell in the project folder and run:
 
-### 1. AI Assistant
-- Chat powered by Google Gemini.
-- Uses workspace information to provide relevant responses.
-- Supports saved memories.
-- Maintains conversation history.
-- Helps users plan and organize their work.
-
-### 2. Dashboard
-- Task completion statistics.
-- Weekly productivity chart.
-- Priority breakdown.
-- Upcoming events.
-- Activity insights and productivity streaks.
-- AI-generated daily briefing.
-
-### 3. Task Management
-- Create, edit, and delete tasks.
-- Set priorities and due dates.
-- Highlight overdue tasks.
-- Search, filter, and sort tasks.
-- Track pending and completed tasks.
-- AI-assisted task planning.
-
-### 4. Calendar
-- Month, week, and list views.
-- Create and manage events.
-- Event categories.
-- Upcoming event countdown.
-- Event reminders.
-- AI schedule suggestions.
-
-### 5. Email Assistant
-- Generate email drafts using AI.
-- Choose from seven writing tones.
-- Edit generated drafts.
-- Save, update, and search drafts.
-- Copy email content.
-- Request approval before sending.
-
-### 6. Approval Center
-- View pending, approved, and rejected requests.
-- Approve or reject requests.
-- Add decision notes.
-- Reopen requests.
-- View approval history.
-- Generate AI summaries.
-
-### 7. Activity History
-- Track activities across the application.
-- View approval and task-related activities.
-- Search and filter activity records.
-
-### 8. Memory Management
-- Save important information for future conversations.
-- View saved memories.
-- Edit and delete memories.
-- Prevent duplicate memories.
-
-## Safety and User Control
-
-LifePilot AI is designed with user control in mind.
-
-- Email drafts are not automatically sent.
-- Approval requests can be reviewed before a decision.
-- Users can manage their saved memories.
-- AI responses use available workspace information.
-- Sensitive actions should remain under user control.
-
-## Architecture
-
-The project uses a React frontend, a FastAPI backend, SQLite for backend data, and Google Gemini for AI responses.
-
-```mermaid
-flowchart LR
-    subgraph Browser["React Frontend"]
-        UI["Dashboard, Tasks, Calendar, Email, Approvals, Activity, Memory, Assistant"]
-        LS[("Browser localStorage")]
-        UI <--> LS
-    end
-
-    subgraph Server["FastAPI Backend"]
-        API["API Routers"]
-        CTX["Workspace Context and Prompts"]
-        DB[("SQLite Database")]
-        API --> CTX
-        API <--> DB
-    end
-
-    GEM["Google Gemini API"]
-
-    UI -->|"Chat message and workspace data"| API
-    CTX -->|"AI prompt"| GEM
-    GEM -->|"AI response"| API
-    API --> UI
-```
-
-More details are available in the architecture documentation: `docs/ARCHITECTURE.md`.
-
-## Technology Stack
-
-**Frontend**
-- React 19
-- React Router
-- Vite
-- JavaScript
-- CSS
-- React Markdown
-
-**Backend**
-- Python
-- FastAPI
-- Pydantic
-- SQLite
-
-**Artificial Intelligence**
-- Google Gemini
-- Google Gen AI SDK (`google-genai`)
-
-**Testing and Quality**
-- Python `unittest`
-- Node.js test runner
-- ESLint
-- Vite production build
-- GitHub Actions CI
-
-## Project Structure
-
-```text
-LifePilot-AI/
-│
-├── backend/
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── core/
-│   │   ├── api/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   └── services/
-│   │
-│   ├── database/
-│   ├── scripts/
-│   ├── tests/
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── frontend/
-│   ├── src/
-│   │   ├── pages/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── hooks/
-│   │   ├── layouts/
-│   │   ├── utils/
-│   │   └── styles/
-│   │
-│   ├── package.json
-│   └── .env.example
-│
-├── docs/
-│
-├── .github/
-│   └── workflows/
-│
-└── README.md
-```
-
-## Getting Started
-
-### Prerequisites
-
-Install the following:
-
-- Python 3.10 or later.
-- Node.js 20 or later.
-- npm.
-- Google Gemini API key.
-
-Get your API key from [Google AI Studio](https://aistudio.google.com/apikey).
-
-### 1. Clone the Repository
-
-```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd LifePilot-AI
-```
-
-Replace `YOUR_GITHUB_REPOSITORY_URL` with your actual GitHub repository URL.
-
-### 2. Backend Setup
-
-Open a terminal:
-
-```bash
+```powershell
 cd backend
 python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python -c "from pathlib import Path; import secrets; p=Path('.env.example'); text=p.read_text(encoding='utf-8-sig'); text=text.replace('AUTH_SECRET_KEY=replace-with-a-unique-random-secret', 'AUTH_SECRET_KEY='+secrets.token_urlsafe(48)); Path('.env').write_text(text, encoding='utf-8')"
 ```
 
-Activate the virtual environment on Windows:
+This creates a private local signing key. Keep `backend/.env` on your computer and never upload or share it. If `backend/.env` already exists, do not run `Copy-Item` or the key-generation command again unless you intend to recreate your local settings. The commands above assume you are creating the local environment for the first time.
+
+Start the API:
 
 ```powershell
-.venv\Scripts\activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Create your environment file:
-
-```powershell
-copy .env.example .env
-```
-
-Add your Gemini API key to `backend/.env`:
-
-```env
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-Start the backend:
-
-```bash
 python -m uvicorn app.main:app --reload
 ```
 
-The backend will run at:
+The API runs at `http://127.0.0.1:8000`; its health check is `http://127.0.0.1:8000/api/health`.
 
-`http://127.0.0.1:8000`
+### 2. Start the frontend
 
-API documentation:
+Open a second PowerShell window in the project folder:
 
-`http://127.0.0.1:8000/docs`
-
-### 3. Frontend Setup
-
-Open another terminal:
-
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open the application:
+Open `http://localhost:5173`. The Vite development server forwards `/api` requests to the local backend. Register a new account to get a private workspace. A downloaded source ZIP does not include local accounts or database files, so use **Register** before trying to log in.
 
-`http://localhost:5173`
+The AI service uses Ollama. Local AI requests work when Ollama is running on the same computer. For hosted AI, configure an Ollama-compatible endpoint, model, and API key in the backend environment. The app reports provider errors instead of making up responses.
 
-## Configuration
+## Features
 
-Backend environment variables are stored in `backend/.env`.
+- Account registration, login, logout, and protected pages.
+- A personal name on registration, shown in the workspace greeting.
+- User-owned conversations and memories.
+- Backend workspace storage for tasks, events, approvals, email drafts, and activity.
+- AI chat, planning, schedule suggestions, briefings, email drafting, and approval summaries.
+- Responsive dashboard and calendar views.
+- Password hashes, HttpOnly session cookie, CSRF checks, and ownership-scoped API operations.
 
-- `GEMINI_API_KEY` — Your Google Gemini API key.
-- `GEMINI_MODEL` — Gemini model used by the application.
-- `GEMINI_TIMEOUT_MS` — AI request timeout.
-- `CORS_ORIGINS` — Allowed frontend origins.
-- `APP_ENV` — Application environment.
-- `LIFEPILOT_DB_PATH` — SQLite database location.
+Legacy browser data is left in the browser and is not automatically imported into an account.
 
-Never commit your `.env` files or expose API keys publicly.
+## Checks
 
-The frontend can optionally use `VITE_API_URL` to configure the backend URL.
+Backend, from `backend/`:
 
-## Testing
-
-### Backend Tests
-
-Run from the `backend` directory:
-
-```bash
-python -m unittest discover -s tests -v
+```powershell
+python -m pytest -v
 ```
 
-**Latest verified result: 59 tests passed.**
+Frontend, from `frontend/`:
 
-### Frontend Checks
-
-Run from the `frontend` directory:
-
-```bash
+```powershell
 npm run check
 ```
 
-This command runs:
-- ESLint code checks.
-- Frontend unit tests.
-- Production build.
+## Deployment
 
-**Latest verified results:**
-- ESLint passed.
-- 22 frontend tests passed.
-- Production build completed successfully.
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Production requires a persistent database volume, a private auth signing key, an allowed frontend origin, and a reachable hosted AI endpoint. Do not put secrets in frontend variables, Git, or chat.
 
-## Data Storage
-
-LifePilot AI uses two main storage locations.
-
-**SQLite Database**
-- Chat history.
-- Conversation messages.
-- Saved AI memories.
-
-**Browser localStorage**
-- Tasks.
-- Calendar events.
-- Approval requests.
-- Email drafts.
-- Activity history.
-
-The AI assistant receives relevant workspace information when processing a chat message.
-
-Moving all workspace data into a centralized database is a possible future improvement. This would make it easier to access data across multiple devices.
-
-## Maintenance
-
-The backend includes a database cleanup script.
-
-Run from the `backend` directory:
-
-```bash
-python -m scripts.cleanup_db
-```
-
-For applying cleanup:
-
-```bash
-python -m scripts.cleanup_db --apply
-```
-
-Review the script's options before applying additional cleanup operations.
-
-## Future Improvements
-
-- Centralized database storage for workspace data.
-- User authentication and personalized accounts.
-- Cloud synchronization across devices.
-- More AI-powered productivity features.
-- Additional integrations with external services.
-- Improved analytics and reporting.
-
-## Documentation
-
-Additional project documentation:
-
-- Architecture and design decisions — `docs/ARCHITECTURE.md`
-- API reference — `docs/API.md`
-- Deployment guide — `docs/DEPLOYMENT.md`
-- Demo script and viva preparation — `docs/VIVA.md`
-
----
-
-**LifePilot AI — Your Personal AI Chief of Staff.**
-=======
-# LifePilot-AI
-An AI-powered personal chief of staff that helps users manage tasks, schedules, reminders and communications.
->>>>>>> 0e538c5f6d693ae8bbd479596b9dc132bdafd290
+**Created by MD Farooq Hussain**

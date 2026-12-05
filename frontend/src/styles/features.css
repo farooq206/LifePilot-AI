@@ -275,7 +275,14 @@ textarea.lp-input { width: 100%; resize: vertical; line-height: 1.5; }
     background: white; border-bottom: 1px solid var(--lp-border); position: sticky; top: 0; z-index: 30;
   }
   .menu-button { border: 1px solid #dce7df; background: white; border-radius: 8px; width: 40px; height: 40px; font-size: 18px; }
-  .mobile-brand { font-weight: 700; font-size: 18px; color: #20352a; }
+  .site-header { min-height: 62px; padding: 8px 15px; gap: 10px; }
+  .site-menu-button { display: grid; flex: 0 0 40px; place-items: center; }
+  .site-header-mark { width: 34px; height: 34px; flex-basis: 34px; }
+  .site-header-brand { gap: 8px; }
+  .site-header-wordmark strong { font-size: 15px; }
+  .site-header-wordmark small { display: none; }
+  .site-header-credit strong { font-size: 11px; }
+  .site-header-credit span { font-size: 9px; }
 }
 
 @media (max-width: 700px) {

@@ -1,68 +1,54 @@
 # Deployment guide
 
-LifePilot AI is two pieces: a static React build and a FastAPI server. Any host that runs Python and any static host will do. Examples below use Render (backend) and Vercel or Netlify (frontend).
+LifePilot AI uses a Vite/React frontend and a FastAPI backend. The repository has a Vercel rewrite that proxies `/api/*` to the Render API on the same site origin. This keeps browser session cookies first-party and avoids cross-site cookie issues.
 
-## Before you deploy
+## Before deployment
 
-- [ ] `python -m unittest discover -s tests -t .` passes (from `backend/`)
-- [ ] `npm test` and `npm run build` pass (from `frontend/`)
-- [ ] `.env` is **not** committed (`git ls-files | grep .env` should only show `.env.example`)
-- [ ] If your Gemini key was ever shared (zip, screenshot, chat), create a new one and revoke the old one
+- Run `python -m pytest -v` from `backend/` and `npm run check` from `frontend/`.
+- Keep `.env` and all credentials out of Git. `.env.example` is a template only.
+- Back up the SQLite database before schema migrations.
+- Do not import older browser data or ownerless database rows into an account automatically.
 
-## 1. Backend
+## Backend on Render
 
-**Option A: Render / Railway (Python service)**
+Create or update a Python web service with:
 
-- Root directory: `backend`
-- Build command: `pip install -r requirements.txt`
-- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Environment variables:
+- **Root directory:** `backend`
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+
+Set these values in the Render service environment:
 
 | Variable | Value |
 |---|---|
-| `GEMINI_API_KEY` | your key |
 | `APP_ENV` | `production` |
-| `CORS_ORIGINS` | your frontend URL, e.g. `https://lifepilot-ai.vercel.app` |
-| `LIFEPILOT_DB_PATH` | a path on a persistent disk, e.g. `/var/data/lifepilot.db` |
+| `AUTH_SECRET_KEY` | A new, long random secret. Generate it locally with `python -c "import secrets; print(secrets.token_urlsafe(48))"`; paste it only into Render. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` |
+| `CORS_ORIGINS` | Exact Vercel site origin, such as `https://life-pilot-ai-nine.vercel.app` |
+| `LIFEPILOT_DB_PATH` | Path on a mounted persistent disk, such as `/var/data/lifepilot.db` |
+| `OLLAMA_BASE_URL` | Reachable Ollama-compatible hosted endpoint; do not use `127.0.0.1` in production. |
+| `OLLAMA_MODEL` | Model identifier supported by that endpoint. |
+| `OLLAMA_API_KEY` | Provider key, if required; store only in Render. |
+| `OLLAMA_TIMEOUT_SECONDS` | `180` or a provider-appropriate limit. |
 
-**Option B: Docker**
+Attach a Render persistent disk mounted at `/var/data` (or change the database path to the mount point). Render's temporary filesystem can lose SQLite data when the service restarts or deploys. Do not migrate production data until a verified backup and rollback copy exist.
 
-```bash
-cd backend
-docker build -t lifepilot-backend .
-docker run -p 8000:8000 -v lifepilot-data:/data \
-  -e GEMINI_API_KEY=your-key -e CORS_ORIGINS=https://your-frontend.example \
-  lifepilot-backend
-```
+The health endpoint is `/api/health`. It checks whether the database can be queried and whether the AI URL/model settings are present; it does not make a paid AI request.
 
-> **Persistence:** SQLite is a file. On hosts with temporary disks, chat history and memories reset on every deploy. Attach a persistent disk or volume and point `LIFEPILOT_DB_PATH` at it.
+## Frontend on Vercel
 
-Check it works: open `https://your-backend/api/health`. You should see `"database": "ok"` and `"ai_configured": true`.
+- **Root directory:** `frontend`
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
+- Keep `frontend/vercel.json`; its first rewrite sends `/api/*` to the backend and the second serves the single-page app for client routes.
+- No `VITE_API_URL` is required with this same-origin proxy. Do not put backend or AI secrets in Vercel's `VITE_*` variables.
 
-## 2. Frontend
+After deployment, verify register, login, refresh, logout, protected requests, and account isolation from the actual Vercel domain. The Render `CORS_ORIGINS` value must exactly match that frontend origin.
 
-- Root directory: `frontend`
-- Build command: `npm run build`
-- Output directory: `dist`
-- Environment variable: `VITE_API_URL` = your backend URL (no trailing slash, no `/api`)
+## Local run
 
-The app uses client-side routes. Add a rewrite so every path serves `index.html`:
+Follow the Windows steps in the project README. The Vite dev server proxies `/api` to `http://127.0.0.1:8000`.
 
-- **Netlify:** create `frontend/public/_redirects` containing `/* /index.html 200`
-- **Vercel:** create `frontend/vercel.json` containing `{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }`
+## Current data behavior
 
-## 3. Troubleshooting
-
-| Symptom | Likely cause |
-|---|---|
-| "Cannot reach the LifePilot AI backend" | Wrong `VITE_API_URL`, or backend asleep / not running |
-| Browser console shows a CORS error | Frontend URL is missing from `CORS_ORIGINS` (match scheme and host exactly) |
-| Every AI request returns 503 | `GEMINI_API_KEY` missing or invalid; check `/api/health` |
-| 429 "usage limit reached" | Free-tier quota; wait a minute or use a different model |
-| Chats disappear after redeploy | No persistent disk for the database |
-| Blank page on refresh at `/tasks` | Missing SPA rewrite (see above) |
-
-## Known limitations
-
-- Single user, no login. Do not share a public deployment with sensitive data.
-- Tasks, events, approvals and drafts are stored per browser (`localStorage`).
+New workspace items, conversations, and memories are stored by the backend and scoped to the authenticated user. Existing unowned SQLite conversations/memories stay unassigned and hidden from accounts. Old localStorage data remains in the browser and is not imported automatically.

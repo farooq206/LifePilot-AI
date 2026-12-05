@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import AiResult from '../components/AiResult';
 import PageHeader from '../components/PageHeader';
 import ProgressRing from '../components/ProgressRing';
 import { useAiAction } from '../hooks/useAiAction';
-import { logActivity } from '../utils/activityLogger';
+import { useWorkspace, useWorkspaceCollection } from '../context/useWorkspace';
 import { dueStatus, filterTasks, PRIORITIES, sortTasks, taskStats } from '../utils/analytics';
 import { formatDay, toDateString } from '../utils/dates';
-import { readList, STORAGE_KEYS, writeList } from '../utils/storage';
+import { createId } from '../utils/id';
 import { getWorkspaceSnapshot } from '../utils/workspaceSnapshot';
 
 const EMPTY_FORM = { title: '', priority: 'Medium', dueDate: '' };
@@ -23,7 +23,9 @@ function DueBadge({ task, today }) {
 }
 
 function Tasks() {
-  const [tasks, setTasks] = useState(() => readList(STORAGE_KEYS.tasks));
+  const [tasks, setTasks] = useWorkspaceCollection('tasks');
+  const { logActivity, tasks: workspaceTasks, events, approvals, activity } = useWorkspace();
+  const workspace = { tasks: workspaceTasks, events, approvals, activity };
   const [form, setForm] = useState(EMPTY_FORM);
   const [filters, setFilters] = useState({ search: '', status: 'all', priority: 'all' });
   const [sortMode, setSortMode] = useState('priority');
@@ -32,9 +34,6 @@ function Tasks() {
   const [focus, setFocus] = useState('');
   const plan = useAiAction('/ai/plan-tasks', 'plan');
 
-  useEffect(() => {
-    writeList(STORAGE_KEYS.tasks, tasks);
-  }, [tasks]);
 
   const today = toDateString(new Date());
   const stats = taskStats(tasks, today);
@@ -50,7 +49,7 @@ function Tasks() {
     if (!title) return;
 
     const task = {
-      id: Date.now(),
+      id: createId(),
       title,
       priority: form.priority,
       dueDate: form.dueDate,
@@ -171,7 +170,7 @@ function Tasks() {
           <button
             className="lp-btn lp-btn-primary"
             disabled={plan.loading || tasks.length === 0}
-            onClick={() => plan.run({ workspace: getWorkspaceSnapshot(), focus })}
+            onClick={() => plan.run({ workspace: getWorkspaceSnapshot(workspace), focus })}
           >
             {plan.loading ? 'Planning…' : 'Plan my tasks'}
           </button>

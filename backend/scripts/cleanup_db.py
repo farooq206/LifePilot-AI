@@ -75,7 +75,7 @@ def conversations_to_remove(connection, dedupe_chats):
         """
         SELECT c.id, c.title,
                (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS n
-        FROM conversations c ORDER BY c.id
+        FROM conversations c WHERE c.user_id IS NULL ORDER BY c.id
         """
     ).fetchall()
 
@@ -104,7 +104,7 @@ def run(apply, dedupe_chats, similarity):
 
     with db.get_connection() as connection:
         memories = [dict(r) for r in connection.execute(
-            "SELECT id, memory FROM user_memories ORDER BY id")]
+            "SELECT id, memory FROM user_memories WHERE user_id IS NULL ORDER BY id")]
         empty, email, repeated = conversations_to_remove(connection, dedupe_chats)
 
     exact = exact_duplicate_memories(memories)
@@ -143,10 +143,14 @@ def run(apply, dedupe_chats, similarity):
     print(f"\nBackup saved to {backup}")
 
     with db.get_connection() as connection:
-        connection.executemany("DELETE FROM user_memories WHERE id = ?",
-                               [(i,) for i in memory_ids])
-        connection.executemany("DELETE FROM conversations WHERE id = ?",
-                               [(i,) for i in chats])  # messages cascade
+        connection.executemany(
+            "DELETE FROM user_memories WHERE id = ? AND user_id IS NULL",
+            [(i,) for i in memory_ids],
+        )
+        connection.executemany(
+            "DELETE FROM conversations WHERE id = ? AND user_id IS NULL",
+            [(i,) for i in chats],
+        )  # messages cascade
 
     vacuum = sqlite3.connect(path)
     vacuum.execute("VACUUM")

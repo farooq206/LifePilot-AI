@@ -16,6 +16,19 @@ class DatabaseTestCase(unittest.TestCase):
         database.DATABASE_PATH = Path(self._tmp.name) / "test.db"
         database.initialize_database()
 
+        # Seed users required by SQLite foreign-key constraints.
+        with database.get_connection() as connection:
+            connection.executemany(
+                """
+                INSERT INTO users (id, email, password_hash)
+                VALUES (?, ?, ?)
+                """,
+                [
+                    (1, "user-one@example.test", "test-hash"),
+                    (2, "user-two@example.test", "test-hash"),
+                ],
+            )
+
     def tearDown(self):
         database.DATABASE_PATH = self._original_path
         self._tmp.cleanup()

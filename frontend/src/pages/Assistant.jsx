@@ -1,18 +1,33 @@
 
 import { useEffect, useState } from 'react';
+import { useWorkspace } from '../context/useWorkspace';
 import ReactMarkdown from 'react-markdown';
-import { API_URL } from '../config';
+import { apiRequest } from '../utils/api';
 import { getWorkspaceSnapshot } from '../utils/workspaceSnapshot';
+import BrandMark from '../components/BrandMark';
 import '../App.css';
 
 const WELCOME_MESSAGE = {
   role: 'assistant',
-  text: 'Hello! I am LifePilot AI. How can I help you today?',
+  text: 'Hello! I am LifePilot AI. Ask me a question, explore an idea, or tell me what you would like to organize.',
 };
 
 // Fix escaped Markdown characters returned by Gemini.
 function formatMessage(text) {
   return text.replace(/\\([*_#`~])/g, '$1');
+}
+
+function conversationDate(value) {
+  if (!value) return 'Saved conversation';
+  const date = new Date(`${value.replace(' ', 'T')}Z`);
+  if (Number.isNaN(date.getTime())) return 'Saved conversation';
+
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function Assistant() {
@@ -21,13 +36,13 @@ function Assistant() {
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState(null);
   const [conversations, setConversations] = useState([]);
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(true);
+  const workspace = useWorkspace();
 
   async function loadConversations() {
     try {
-      const response = await fetch(`${API_URL}/conversations`);
-      if (!response.ok) throw new Error('Unable to load conversations.');
-
-      setConversations(await response.json());
+      setConversations(await apiRequest('/conversations'));
     } catch (error) {
       console.error(error);
     }
@@ -48,21 +63,14 @@ function Assistant() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/chat`, {
+      const data = await apiRequest('/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           message,
           conversation_id: conversationId,
-          workspace: getWorkspaceSnapshot(),
-        }),
+          workspace: getWorkspaceSnapshot(workspace),
+        },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.detail || 'Unable to get AI response.');
-      }
 
       setConversationId(data.conversation_id);
 
@@ -97,15 +105,7 @@ function Assistant() {
     if (loading) return;
 
     try {
-      const response = await fetch(
-        `${API_URL}/conversations/${id}/messages`
-      );
-
-      if (!response.ok) {
-        throw new Error('Unable to open this conversation.');
-      }
-
-      const data = await response.json();
+      const data = await apiRequest(`/conversations/${id}/messages`);
 
       setConversationId(id);
       setMessages(data.map(item => ({
@@ -124,14 +124,7 @@ function Assistant() {
     if (!window.confirm('Delete this conversation?')) return;
 
     try {
-      const response = await fetch(
-        `${API_URL}/conversations/${id}`,
-        { method: 'DELETE' }
-      );
-
-      if (!response.ok) {
-        throw new Error('Unable to delete conversation.');
-      }
+      await apiRequest(`/conversations/${id}`, { method: 'DELETE' });
 
       if (conversationId === id) newChat();
 
@@ -143,10 +136,14 @@ function Assistant() {
 
   const suggestions = [
     'Help me plan my day',
-    'Create a study schedule',
-    'How can I improve my productivity?',
+    'Explain a topic I am curious about',
+    'Give me a simple explanation of a difficult idea',
     'Help me organize my tasks',
   ];
+
+  const visibleConversations = conversations.filter(item =>
+    item.title.toLowerCase().includes(historySearch.trim().toLowerCase())
+  );
 
   return (
     <main className="main-content assistant-page">
@@ -155,33 +152,54 @@ function Assistant() {
           <p className="breadcrumb">Workspace / AI Assistant</p>
           <h2>AI Assistant</h2>
         </div>
-
-        <button
-          className="clear-chat-button"
-          onClick={newChat}
-          disabled={loading}
-        >
-          + New Chat
-        </button>
-      </header>
-
-      <div className="assistant-layout">
-        <aside className="conversation-sidebar">
-          <h3>Chat History</h3>
-
+        <div className="assistant-header-actions">
           <button
-            className="new-chat-button"
+            type="button"
+            className="history-toggle"
+            onClick={() => setHistoryOpen(open => !open)}
+            aria-controls="conversation-history"
+            aria-expanded={historyOpen}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+              <path d="M8 4v12M11 7h4M11 10h4M11 13h3" />
+            </svg>
+            {historyOpen ? 'Hide history' : 'Show history'}
+          </button>
+          <button
+            type="button"
+            className="clear-chat-button"
             onClick={newChat}
             disabled={loading}
           >
-            + Start New Chat
+            + New chat
           </button>
+        </div>
+      </header>
+
+      <div className={`assistant-layout ${historyOpen ? '' : 'history-hidden'}`}>
+        {historyOpen && <aside className="conversation-sidebar" id="conversation-history">
+          <div className="conversation-heading">
+            <div>
+              <h3>Chat history</h3>
+              <span>{conversations.length} saved {conversations.length === 1 ? 'chat' : 'chats'}</span>
+            </div>
+          </div>
+
+          <input
+            className="conversation-search"
+            type="search"
+            value={historySearch}
+            onChange={event => setHistorySearch(event.target.value)}
+            placeholder="Search conversations"
+            aria-label="Search chat history"
+          />
 
           <div className="conversation-list">
             {conversations.length === 0 ? (
-              <p>No conversations yet.</p>
+              <p className="conversation-empty">Your conversations will appear here.</p>
             ) : (
-              conversations.map(item => (
+              visibleConversations.map(item => (
                 <div
                   className={`conversation-item ${
                     conversationId === item.id ? 'active' : ''
@@ -193,7 +211,8 @@ function Assistant() {
                     onClick={() => openConversation(item.id)}
                     disabled={loading}
                   >
-                    {item.title}
+                    <span className="conversation-title">{item.title}</span>
+                    <span className="conversation-date">{conversationDate(item.created_at)}</span>
                   </button>
 
                   <button
@@ -207,15 +226,18 @@ function Assistant() {
                 </div>
               ))
             )}
+            {conversations.length > 0 && visibleConversations.length === 0 && (
+              <p className="conversation-empty">No conversations match that search.</p>
+            )}
           </div>
-        </aside>
+        </aside>}
 
         <section className="chat-container">
-          <div className="assistant-welcome">
-            <div className="assistant-icon">✦</div>
-            <h1>Your personal AI assistant</h1>
-            <p>Ask questions, organize your day and manage your work.</p>
-          </div>
+          {messages.length === 1 && <div className="assistant-welcome">
+            <BrandMark className="assistant-welcome-mark" />
+            <h1>Your personal chief of staff</h1>
+            <p>Ask LifePilot anything, or get help organizing your day and everyday tasks.</p>
+          </div>}
 
           <div className="chat-messages">
             {messages.map((message, index) => (
@@ -223,9 +245,11 @@ function Assistant() {
                 key={index}
                 className={`chat-message ${message.role}`}
               >
-                <div className="message-avatar">
-                  {message.role === 'assistant' ? '✦' : 'You'}
-                </div>
+                {message.role === 'assistant' ? (
+                  <BrandMark className="message-avatar message-brand-avatar" />
+                ) : (
+                  <div className="message-avatar">You</div>
+                )}
 
                 <div className="message-content">
                   <span>
@@ -247,7 +271,7 @@ function Assistant() {
 
             {loading && (
               <div className="chat-message assistant">
-                <div className="message-avatar">✦</div>
+                <BrandMark className="message-avatar message-brand-avatar" />
                 <div className="message-content">
                   <span>LifePilot AI</span>
                   <p>Thinking... Please wait.</p>
@@ -256,7 +280,7 @@ function Assistant() {
             )}
           </div>
 
-          <div className="suggestion-area">
+          {messages.length === 1 && !input.trim() && <div className="suggestion-area">
             <p>Try asking:</p>
 
             <div className="suggestion-list">
@@ -270,12 +294,12 @@ function Assistant() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           <form className="chat-input-area" onSubmit={sendMessage}>
             <input
               type="text"
-              placeholder="Message your AI assistant..."
+              placeholder="Ask LifePilot anything..."
               value={input}
               onChange={e => setInput(e.target.value)}
               aria-label="Message your AI assistant"
@@ -288,7 +312,7 @@ function Assistant() {
           </form>
 
           <p className="chat-disclaimer">
-            Powered by Gemini AI. Conversations are saved in your database.
+            Powered by your configured AI provider. Conversations are saved in your account.
           </p>
         </section>
       </div>

@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import PageHeader from '../components/PageHeader';
-import { logActivity } from '../utils/activityLogger';
+import { useWorkspace, useWorkspaceCollection } from '../context/useWorkspace';
 import { formatRelative } from '../utils/analytics';
 import { apiRequest } from '../utils/api';
-import { readList, STORAGE_KEYS, writeList } from '../utils/storage';
+import { createId } from '../utils/id';
 
 const STATUSES = ['Pending', 'Approved', 'Rejected'];
 const TABS = ['All', ...STATUSES];
 
 // Older saved requests may not have history yet, so fill in the gaps.
 function normalize(item) {
-  const createdAt = item.createdAt || new Date(item.id || Date.now()).toISOString();
+  const createdAt = item.createdAt || (typeof item.id === 'number' ? new Date(item.id).toISOString() : new Date().toISOString());
   const status = STATUSES.includes(item.status) ? item.status : 'Pending';
 
   return {
@@ -26,7 +26,9 @@ function normalize(item) {
 const when = iso => (iso ? new Date(iso).toLocaleString() : 'Unknown');
 
 function Approvals() {
-  const [items, setItems] = useState(() => readList(STORAGE_KEYS.approvals).map(normalize));
+  const [storedItems, setItems] = useWorkspaceCollection('approvals');
+  const items = useMemo(() => storedItems.map(normalize), [storedItems]);
+  const { logActivity } = useWorkspace();
   const [form, setForm] = useState({ title: '', description: '' });
   const [tab, setTab] = useState('All');
   const [search, setSearch] = useState('');
@@ -34,9 +36,6 @@ function Approvals() {
   const [notes, setNotes] = useState({});
   const [summaries, setSummaries] = useState({});
 
-  useEffect(() => {
-    writeList(STORAGE_KEYS.approvals, items);
-  }, [items]);
 
   const counts = useMemo(() => {
     const result = { All: items.length, Pending: 0, Approved: 0, Rejected: 0 };
@@ -66,7 +65,7 @@ function Approvals() {
 
     const now = new Date().toISOString();
     const item = {
-      id: Date.now(),
+      id: createId(),
       title,
       description: form.description.trim(),
       status: 'Pending',

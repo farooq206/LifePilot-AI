@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useWorkspace } from '../context/useWorkspace';
+import { useAuth } from '../context/useAuth';
 import { getReminders } from '../utils/reminders';
-import { readList, STORAGE_KEYS } from '../utils/storage';
 
 const DISMISSED_KEY = 'lifepilot_dismissed_reminders';
 const NOTIFIED_KEY = 'lifepilot_notified_reminders';
@@ -23,48 +24,43 @@ const writeSession = (key, value) => {
 
 // Shows upcoming events and due / overdue tasks at the top of every page.
 function ReminderBanner() {
+  const { tasks, events } = useWorkspace();
+  const { user } = useAuth();
+  const dismissedKey = `${DISMISSED_KEY}:${user?.id || 'guest'}`;
+  const notifiedKey = `${NOTIFIED_KEY}:${user?.id || 'guest'}`;
   const [reminders, setReminders] = useState([]);
-  const [dismissed, setDismissed] = useState(() => readSession(DISMISSED_KEY));
+  const [dismissed, setDismissed] = useState(() => readSession(dismissedKey));
   const [permission, setPermission] = useState(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
 
   useEffect(() => {
     function refresh() {
-      const next = getReminders(
-        readList(STORAGE_KEYS.tasks),
-        readList(STORAGE_KEYS.events)
-      );
+      const next = getReminders(tasks, events);
       setReminders(next);
 
       // Desktop notification, once per reminder, only if the user allowed it
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        const notified = readSession(NOTIFIED_KEY);
+        const notified = readSession(notifiedKey);
         const fresh = next.filter(item => item.kind === 'event' && !notified.includes(item.id));
 
         fresh.forEach(item => new Notification('LifePilot AI', { body: item.text }));
-        if (fresh.length) writeSession(NOTIFIED_KEY, [...notified, ...fresh.map(item => item.id)]);
+        if (fresh.length) writeSession(notifiedKey, [...notified, ...fresh.map(item => item.id)]);
       }
     }
 
     refresh();
     const timer = setInterval(refresh, 30000);
-    window.addEventListener('storage', refresh);
-    window.addEventListener('lifepilot:activity', refresh);
+    return () => clearInterval(timer);
+  }, [tasks, events, notifiedKey]);
 
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('storage', refresh);
-      window.removeEventListener('lifepilot:activity', refresh);
-    };
-  }, []);
 
   const visible = reminders.filter(item => !dismissed.includes(item.id));
 
   function dismiss(id) {
     const next = [...dismissed, id];
     setDismissed(next);
-    writeSession(DISMISSED_KEY, next);
+    writeSession(dismissedKey, next);
   }
 
   async function enableNotifications() {

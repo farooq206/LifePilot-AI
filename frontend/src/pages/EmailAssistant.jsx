@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import PageHeader from '../components/PageHeader';
-import { logActivity } from '../utils/activityLogger';
+import { useWorkspace, useWorkspaceCollection } from '../context/useWorkspace';
 import { apiRequest } from '../utils/api';
-import { readList, STORAGE_KEYS, writeList } from '../utils/storage';
+import { createId } from '../utils/id';
 
 const TONES = ['Professional', 'Friendly', 'Formal', 'Concise', 'Persuasive', 'Apologetic', 'Grateful'];
 
@@ -17,15 +17,13 @@ function EmailAssistant() {
   const [request, setRequest] = useState(EMPTY_REQUEST);
   const [draft, setDraft] = useState({ subject: '', body: '' });
   const [currentDraftId, setCurrentDraftId] = useState(null);
-  const [drafts, setDrafts] = useState(() => readList(STORAGE_KEYS.drafts));
+  const [drafts, setDrafts] = useWorkspaceCollection('drafts');
+  const { logActivity, createItem } = useWorkspace();
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  useEffect(() => {
-    writeList(STORAGE_KEYS.drafts, drafts);
-  }, [drafts]);
 
   const visibleDrafts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -88,7 +86,7 @@ function EmailAssistant() {
       logActivity('Email draft updated', 'Email', draft.subject || 'Untitled Email');
       say('Draft updated.');
     } else {
-      const id = Date.now();
+      const id = createId();
       setDrafts(current => [{ id, ...base }, ...current]);
       setCurrentDraftId(id);
       logActivity('Email draft saved', 'Email', draft.subject || 'Untitled Email');
@@ -123,7 +121,7 @@ function EmailAssistant() {
     const title = `Send email: ${draft.subject || 'Untitled Email'}`;
 
     const approval = {
-      id: Date.now(),
+      id: createId(),
       title,
       description: `To: ${request.recipient || 'not specified'}\n\n${draft.body.slice(0, 400)}`,
       status: 'Pending',
@@ -132,7 +130,7 @@ function EmailAssistant() {
       history: [{ status: 'Pending', at: now, note: 'Requested from the Email Assistant' }],
     };
 
-    writeList(STORAGE_KEYS.approvals, [approval, ...readList(STORAGE_KEYS.approvals)]);
+    createItem('approvals', approval);
     logActivity('Approval requested', 'Approvals', title);
     say('Approval requested. Open the Approvals page to review it. Nothing has been sent.');
   }

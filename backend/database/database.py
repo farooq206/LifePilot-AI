@@ -1,3 +1,4 @@
+
 """SQLite connection helper and schema for LifePilot AI."""
 
 import os
@@ -7,7 +8,6 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 
-# Override with LIFEPILOT_DB_PATH (used by tests and deployment).
 DATABASE_PATH = Path(
     os.getenv("LIFEPILOT_DB_PATH", BASE_DIR / "database" / "lifepilot.db")
 )
@@ -15,10 +15,7 @@ DATABASE_PATH = Path(
 
 @contextmanager
 def get_connection():
-    """
-    Open a connection that commits on success, rolls back on error and is
-    always closed afterwards (a plain `with sqlite3.connect()` never closes).
-    """
+    """Open a connection with automatic commit, rollback and close."""
     connection = sqlite3.connect(DATABASE_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
@@ -34,10 +31,31 @@ def get_connection():
 
 
 def initialize_database():
-    """Create all tables and indexes if they do not exist yet."""
+    """Create tables and safely migrate existing databases."""
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     with get_connection() as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                password_hash TEXT NOT NULL,
+                display_name TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        user_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(users)").fetchall()
+        }
+
+        if "display_name" not in user_columns:
+            connection.execute("""
+                ALTER TABLE users
+                ADD COLUMN display_name TEXT NOT NULL DEFAULT ''
+            """)
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS conversations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,9 +85,83 @@ def initialize_database():
             )
         """)
 
+        # Existing ownership migrations.
+        conversation_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(conversations)"
+            ).fetchall()
+        }
+
+        if "user_id" not in conversation_columns:
+            connection.execute("""
+                ALTER TABLE conversations
+                ADD COLUMN user_id INTEGER
+                REFERENCES users(id) ON DELETE CASCADE
+            """)
+
+        memory_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(user_memories)"
+            ).fetchall()
+        }
+
+        if "user_id" not in memory_columns:
+            connection.execute("""
+                ALTER TABLE user_memories
+                ADD COLUMN user_id INTEGER
+                REFERENCES users(id) ON DELETE CASCADE
+            """)
+
+        # New per-user workspace storage.
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS workspace_items (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                item_type TEXT NOT NULL CHECK (
+                    item_type IN (
+                        'tasks',
+                        'events',
+                        'approvals',
+                        'drafts',
+                        'activity'
+                    )
+                ),
+                data TEXT NOT NULL CHECK (json_valid(data)),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id)
+                    REFERENCES users(id)
+                    ON DELETE CASCADE
+            )
+        """)
+
+        # Existing indexes.
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_messages_conversation
             ON messages (conversation_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_conversations_user
+            ON conversations (user_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_memories_user
+            ON user_memories (user_id)
+        """)
+
+        # Workspace indexes.
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_workspace_user_type
+            ON workspace_items (user_id, item_type)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_workspace_updated
+            ON workspace_items (user_id, updated_at)
         """)
 
 

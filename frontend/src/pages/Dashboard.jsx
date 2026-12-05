@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useWorkspace } from '../context/useWorkspace';
+import { useAuth } from '../context/useAuth';
 import { Link } from 'react-router-dom';
 import AiResult from '../components/AiResult';
 import ProgressRing from '../components/ProgressRing';
@@ -8,37 +9,19 @@ import {
   activityInsights, dueStatus, formatRelative, sortTasks, taskStats, upcomingEvents, weeklyActivity,
 } from '../utils/analytics';
 import { describeMinutes, formatDay, formatTime, minutesUntil, toDateString } from '../utils/dates';
-import { readList, STORAGE_KEYS } from '../utils/storage';
 import { getWorkspaceSnapshot } from '../utils/workspaceSnapshot';
 import '../App.css';
 
-const loadAll = () => ({
-  tasks: readList(STORAGE_KEYS.tasks),
-  events: readList(STORAGE_KEYS.events),
-  approvals: readList(STORAGE_KEYS.approvals),
-  drafts: readList(STORAGE_KEYS.drafts),
-  activity: readList(STORAGE_KEYS.activity),
-});
 
 function Dashboard() {
-  const [data, setData] = useState(loadAll);
+  const data = useWorkspace();
+  const { user } = useAuth();
+  const { tasks, events, approvals, drafts, activity } = data;
   const briefing = useAiAction('/ai/briefing', 'briefing');
 
-  useEffect(() => {
-    const refresh = () => setData(loadAll());
-
-    window.addEventListener('storage', refresh);
-    window.addEventListener('lifepilot:activity', refresh);
-
-    return () => {
-      window.removeEventListener('storage', refresh);
-      window.removeEventListener('lifepilot:activity', refresh);
-    };
-  }, []);
 
   const now = new Date();
   const today = toDateString(now);
-  const { tasks, events, approvals, drafts, activity } = data;
 
   const stats = taskStats(tasks, today);
   const pendingApprovals = approvals.filter(item => item.status === 'Pending');
@@ -66,15 +49,17 @@ function Dashboard() {
         </div>
         <div className="topbar-right">
           <Link to="/activity" className="icon-button" aria-label="View activity">♧</Link>
-          <div className="top-avatar">FH</div>
+          <div className="top-avatar" aria-label={user?.display_name || 'Your account'}>
+            {(user?.display_name || user?.email || 'You').trim().slice(0, 1).toUpperCase()}
+          </div>
         </div>
       </header>
 
       <section className="welcome-section">
         <div>
           <p className="welcome-date">{formattedDate}</p>
-          <h1>{greeting}, Farooq 👋</h1>
-          <p>Here's what's happening with your productivity today.</p>
+          <h1>{greeting}, {user?.display_name || user?.email?.split('@')[0] || 'there'}</h1>
+          <p>Your personal staff is keeping today on track.</p>
         </div>
         <Link to="/tasks" className="primary-button">+ Create task</Link>
       </section>
@@ -173,7 +158,7 @@ function Dashboard() {
 
           <div className="lp-actions lp-wrap">
             <button className="secondary-button" disabled={briefing.loading}
-                    onClick={() => briefing.run({ workspace: getWorkspaceSnapshot() })}>
+                    onClick={() => briefing.run({ workspace: getWorkspaceSnapshot(data) })}>
               {briefing.loading ? 'Writing…' : '✧ Generate AI briefing'}
             </button>
             <Link to="/assistant" className="secondary-button">Ask the AI Assistant →</Link>
@@ -257,7 +242,7 @@ function Dashboard() {
         </article>
       </section>
 
-      <footer className="footer">LifePilot AI · Your Personal AI Chief of Staff</footer>
+      <footer className="footer">LifePilot AI · A personal staff for everyone</footer>
     </main>
   );
 }

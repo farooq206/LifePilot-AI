@@ -1,8 +1,10 @@
-"""Long-term memory endpoints."""
 
-from fastapi import APIRouter, HTTPException
+"""Authenticated long-term memory endpoints."""
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.core.dependencies import get_current_user
 from app.services.memory_service import (
     delete_memory,
     get_memories,
@@ -35,29 +37,39 @@ def _clean(request: MemoryRequest) -> str:
 
 
 @router.get("")
-def list_memories():
-    return get_memories()
+def list_memories(user: dict = Depends(get_current_user)):
+    return get_memories(user["id"])
 
 
 @router.post("")
-def create_memory(request: MemoryRequest):
-    if not save_memory(_clean(request)):
+def create_memory(
+    request: MemoryRequest,
+    user: dict = Depends(get_current_user),
+):
+    if not save_memory(user["id"], _clean(request)):
         return {"message": "This memory is already saved.", "duplicate": True}
 
     return {"message": "Memory saved successfully.", "duplicate": False}
 
 
 @router.put("/{memory_id}")
-def edit_memory(memory_id: int, request: MemoryRequest):
-    if not update_memory(memory_id, _clean(request)):
+def edit_memory(
+    memory_id: int,
+    request: MemoryRequest,
+    user: dict = Depends(get_current_user),
+):
+    if not update_memory(user["id"], memory_id, _clean(request)):
         raise HTTPException(status_code=404, detail="Memory not found.")
 
     return {"message": "Memory updated successfully."}
 
 
 @router.delete("/{memory_id}")
-def remove_memory(memory_id: int):
-    if not delete_memory(memory_id):
+def remove_memory(
+    memory_id: int,
+    user: dict = Depends(get_current_user),
+):
+    if not delete_memory(user["id"], memory_id):
         raise HTTPException(status_code=404, detail="Memory not found.")
 
     return {"message": "Memory deleted successfully."}

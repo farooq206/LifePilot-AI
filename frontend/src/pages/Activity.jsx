@@ -1,52 +1,22 @@
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import PageHeader from '../components/PageHeader';
-import { STORAGE_KEYS } from '../utils/storage';
+import { useWorkspace } from '../context/useWorkspace';
 import '../App.css';
 
-const STORAGE_KEY = STORAGE_KEYS.activity;
 
 function Activity() {
-  const [activities, setActivities] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
+  const { activity: activities, clearItems } = useWorkspace();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All');
 
-  function loadActivities() {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem(STORAGE_KEY) || '[]'
-      );
 
-      setActivities(Array.isArray(saved) ? saved : []);
-    } catch {
-      setActivities([]);
-    }
-  }
-
-  useEffect(() => {
-    window.addEventListener('storage', loadActivities);
-    window.addEventListener('lifepilot:activity', loadActivities);
-
-    return () => {
-      window.removeEventListener('storage', loadActivities);
-      window.removeEventListener('lifepilot:activity', loadActivities);
-    };
-  }, []);
-
-  function clearActivities() {
+  async function clearActivities() {
     if (!window.confirm('Are you sure you want to clear all activity history?')) {
       return;
     }
 
-    localStorage.removeItem(STORAGE_KEY);
-    setActivities([]);
+    await clearItems('activity');
   }
 
   const categories = [

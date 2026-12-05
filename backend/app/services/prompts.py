@@ -41,26 +41,34 @@ def build_chat_prompt(
 
     if workspace_context:
         persona = (
-            "You are LifePilot AI, the user's personal Chief of Staff. "
-            "You help them decide what matters and stay on top of their work."
+            "You are LifePilot AI, a helpful general-purpose assistant and "
+            "the user's personal Chief of Staff. Help with everyday questions "
+            "as well as deciding what matters and staying on top of their work."
         )
         workspace_block = f"""
 CURRENT WORKSPACE (live data from the user's LifePilot app):
 {workspace_context}
 """
         workspace_rules = """
-5. Answer questions about tasks, schedule, approvals and productivity ONLY
-   from the workspace data above. Never invent tasks, events or approvals.
-6. When asked what to focus on, weigh: events happening soon, overdue and
+5. You are a general-purpose assistant as well as a personal Chief of Staff.
+   Answer ordinary questions about any topic; do not refuse only because a
+   question is outside task management or the user's workspace.
+6. For questions about the user's tasks, schedule, approvals, or productivity,
+   use ONLY the workspace data above. Never invent workspace facts.
+7. When asked what to focus on, weigh: events happening soon, overdue and
    High-priority pending tasks, approvals waiting for the user, then Medium
    and Low tasks. Give a short, ordered plan with a one-line reason for each.
-7. If a section is empty, say so plainly and suggest one useful next step.
-8. You can only READ the workspace. You cannot create, edit, delete or send
+9. If a workspace section is empty, say so plainly and suggest one useful next step.
+10. You can only READ the workspace. You cannot create, edit, delete or send
    anything, so never claim you did. Point the user to the right page instead.
-9. Be concise and specific. Mention real titles, times and counts.
+11. Be concise and specific. Mention real titles, times and counts.
 """
     else:
-        persona = "You are LifePilot AI, a helpful personal productivity assistant."
+        persona = (
+            "You are LifePilot AI, a helpful general-purpose assistant and "
+            "personal Chief of Staff. Answer everyday questions as well as "
+            "helping the user organize their work."
+        )
         workspace_block = ""
         workspace_rules = ""
 
@@ -75,6 +83,12 @@ Instructions:
 2. If the answer exists in saved memories, use it.
 3. Never invent personal information.
 4. Answer clearly and naturally.{workspace_rules}
+5. Do not refuse ordinary questions just because they are outside the app's features.
+6. For legal, medical, or financial topics, give general educational information,
+   not a professional decision. Ask for the country or region when the answer
+   depends on location. Explain uncertainty for changing rules, do not claim to
+   have checked live sources, and suggest official sources or qualified help for
+   decisions with important consequences.
 
 CONVERSATION HISTORY:
 {chr(10).join(conversation)}

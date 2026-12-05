@@ -1,14 +1,15 @@
+
 """
-One-shot AI helpers used by the Dashboard, Tasks, Calendar, Email Assistant
-and Approval Center. Unlike /api/chat they never create a conversation.
+One-shot authenticated AI helpers used by LifePilot AI.
 """
 
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.core.dependencies import get_current_user
 from app.services.ai_service import generate_ai_response
 from app.services.memory_service import get_memories
 from app.services.prompts import (
@@ -43,7 +44,7 @@ class PlanRequest(BaseModel):
 
 class ScheduleRequest(BaseModel):
     workspace: WorkspaceSnapshot
-    date: Optional[str] = None  # "YYYY-MM-DD"; defaults to today
+    date: Optional[str] = None
 
 
 class BriefingRequest(BaseModel):
@@ -64,35 +65,62 @@ def list_tones():
 
 
 @router.post("/email")
-def generate_email(request: EmailRequest):
+def generate_email(
+    request: EmailRequest,
+    user: dict = Depends(get_current_user),
+):
     purpose = request.purpose.strip()
 
     if not purpose:
-        raise HTTPException(status_code=400, detail="Please describe what the email is about.")
+        raise HTTPException(
+            status_code=400,
+            detail="Please describe what the email is about.",
+        )
 
-    if len(purpose) > 2000 or len(request.subject) > 200 or len(request.recipient) > 200:
+    if (
+        len(purpose) > 2000
+        or len(request.subject) > 200
+        or len(request.recipient) > 200
+    ):
         raise HTTPException(status_code=400, detail="Email details are too long.")
 
     prompt = build_email_prompt(
-        request.recipient, request.subject, purpose, request.tone, get_memories()
+        request.recipient,
+        request.subject,
+        purpose,
+        request.tone,
+        get_memories(user["id"]),
     )
     subject, body = parse_email_output(generate_ai_response(prompt))
 
     if not body:
-        raise HTTPException(status_code=502, detail="The AI did not return an email draft.")
+        raise HTTPException(
+            status_code=502,
+            detail="The AI did not return an email draft.",
+        )
 
     return {"subject": subject, "body": body}
 
 
 @router.post("/plan-tasks")
-def plan_tasks(request: PlanRequest):
+def plan_tasks(
+    request: PlanRequest,
+    user: dict = Depends(get_current_user),
+):
     context = build_workspace_context(request.workspace)
-    prompt = build_plan_prompt(context, request.focus[:300], get_memories())
+    prompt = build_plan_prompt(
+        context,
+        request.focus[:300],
+        get_memories(user["id"]),
+    )
     return {"plan": generate_ai_response(prompt)}
 
 
 @router.post("/schedule-day")
-def schedule_day(request: ScheduleRequest):
+def schedule_day(
+    request: ScheduleRequest,
+    user: dict = Depends(get_current_user),
+):
     now = parse_now(request.workspace)
     day = now
 
@@ -100,28 +128,50 @@ def schedule_day(request: ScheduleRequest):
         try:
             day = datetime.strptime(request.date, "%Y-%m-%d")
         except ValueError:
-            raise HTTPException(status_code=400, detail="Date must look like YYYY-MM-DD.")
+            raise HTTPException(
+                status_code=400,
+                detail="Date must look like YYYY-MM-DD.",
+            )
 
     label = day.strftime("%A, %d %B %Y")
     if day.date() == now.date():
         label += " (today)"
 
     context = build_workspace_context(request.workspace)
-    prompt = build_schedule_prompt(context, label, get_memories())
-    return {"schedule": generate_ai_response(prompt), "date": day.strftime("%Y-%m-%d")}
+    prompt = build_schedule_prompt(
+        context,
+        label,
+        get_memories(user["id"]),
+    )
+    return {
+        "schedule": generate_ai_response(prompt),
+        "date": day.strftime("%Y-%m-%d"),
+    }
 
 
 @router.post("/briefing")
-def daily_briefing(request: BriefingRequest):
+def daily_briefing(
+    request: BriefingRequest,
+    user: dict = Depends(get_current_user),
+):
     context = build_workspace_context(request.workspace)
-    prompt = build_briefing_prompt(context, get_memories())
+    prompt = build_briefing_prompt(
+        context,
+        get_memories(user["id"]),
+    )
     return {"briefing": generate_ai_response(prompt)}
 
 
 @router.post("/summarize-approval")
-def summarize_approval(request: ApprovalSummaryRequest):
+def summarize_approval(
+    request: ApprovalSummaryRequest,
+    user: dict = Depends(get_current_user),
+):
     if not request.title.strip():
-        raise HTTPException(status_code=400, detail="Approval title is required.")
+        raise HTTPException(
+            status_code=400,
+            detail="Approval title is required.",
+        )
 
     prompt = build_approval_summary_prompt(
         request.title[:200],
