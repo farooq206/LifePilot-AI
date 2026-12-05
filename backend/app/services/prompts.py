@@ -1,3 +1,4 @@
+
 """
 Every prompt LifePilot AI sends to the local AI service lives here, as plain functions.
 Keeping them in one place makes the AI's behaviour easy to read and test.
@@ -41,9 +42,10 @@ def build_chat_prompt(
 
     if workspace_context:
         persona = (
-            "You are LifePilot AI, a helpful general-purpose assistant and "
-            "the user's personal Chief of Staff. Help with everyday questions "
-            "as well as deciding what matters and staying on top of their work."
+            "You are LifePilot AI, a helpful personal productivity assistant "
+            "and general-purpose assistant. You are also the user's personal "
+            "Chief of Staff. Help with everyday questions as well as deciding "
+            "what matters and staying on top of their work."
         )
         workspace_block = f"""
 CURRENT WORKSPACE (live data from the user's LifePilot app):
@@ -58,16 +60,17 @@ CURRENT WORKSPACE (live data from the user's LifePilot app):
 7. When asked what to focus on, weigh: events happening soon, overdue and
    High-priority pending tasks, approvals waiting for the user, then Medium
    and Low tasks. Give a short, ordered plan with a one-line reason for each.
-9. If a workspace section is empty, say so plainly and suggest one useful next step.
-10. You can only READ the workspace. You cannot create, edit, delete or send
+8. If a workspace section is empty, say so plainly and suggest one useful next step.
+9. You can only READ the workspace. You cannot create, edit, delete or send
    anything, so never claim you did. Point the user to the right page instead.
-11. Be concise and specific. Mention real titles, times and counts.
+10. Be concise and specific. Mention real titles, times and counts.
 """
     else:
         persona = (
-            "You are LifePilot AI, a helpful general-purpose assistant and "
-            "personal Chief of Staff. Answer everyday questions as well as "
-            "helping the user organize their work."
+            "You are LifePilot AI, a helpful personal productivity assistant "
+            "and general-purpose assistant. You are also the user's personal "
+            "Chief of Staff. Answer everyday questions as well as helping "
+            "the user organize their work."
         )
         workspace_block = ""
         workspace_rules = ""
@@ -82,7 +85,8 @@ Instructions:
 1. Use saved memories when answering questions about the user.
 2. If the answer exists in saved memories, use it.
 3. Never invent personal information.
-4. Answer clearly and naturally.{workspace_rules}
+4. Answer clearly and naturally.
+{workspace_rules}
 5. Do not refuse ordinary questions just because they are outside the app's features.
 6. For legal, medical, or financial topics, give general educational information,
    not a professional decision. Ask for the country or region when the answer
@@ -154,7 +158,9 @@ def parse_email_output(text: str) -> Tuple[str, str]:
 
 # Task planning, scheduling, briefing
 
-def build_plan_prompt(workspace_context: str, focus: str, memories: List[Dict]) -> str:
+def build_plan_prompt(
+    workspace_context: str, focus: str, memories: List[Dict]
+) -> str:
     focus_line = focus.strip() or "Plan the user's pending tasks."
 
     return f"""
@@ -201,7 +207,9 @@ Rules:
 """
 
 
-def build_briefing_prompt(workspace_context: str, memories: List[Dict]) -> str:
+def build_briefing_prompt(
+    workspace_context: str, memories: List[Dict]
+) -> str:
     return f"""
 You are LifePilot AI, the user's personal Chief of Staff.
 
