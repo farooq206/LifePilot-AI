@@ -30,7 +30,7 @@ def generate_ai_response(prompt: str) -> str:
         client = genai.Client(api_key=GEMINI_API_KEY)
 
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
         )
 
@@ -53,3 +53,4 @@ def generate_ai_response(prompt: str) -> str:
             "Gemini could not generate a response. Please try again.",
             503,
         ) from error
+
