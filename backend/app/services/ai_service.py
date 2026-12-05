@@ -1,17 +1,9 @@
 
-"""AI service powered by local Ollama or Ollama Cloud."""
+"""AI service powered by Google Gemini."""
 
-import json
-import socket
-import urllib.error
-import urllib.request
+from google import genai
 
-from app.core.config import (
-    OLLAMA_API_KEY,
-    OLLAMA_BASE_URL,
-    OLLAMA_MODEL,
-    OLLAMA_TIMEOUT_SECONDS,
-)
+from app.core.config import GEMINI_API_KEY
 
 
 class AIServiceError(Exception):
@@ -24,53 +16,29 @@ class AIServiceError(Exception):
 
 
 def is_configured() -> bool:
-    """Check whether the Ollama endpoint and model are configured."""
-    return bool(OLLAMA_BASE_URL and OLLAMA_MODEL)
+    """Check whether the Gemini API key is configured."""
+    return bool(GEMINI_API_KEY)
 
 
 def generate_ai_response(prompt: str) -> str:
-    """Generate a response using local Ollama or Ollama Cloud."""
+    """Generate a response using Google Gemini."""
 
     if not is_configured():
-        raise AIServiceError("AI service is not configured correctly.", 503)
-
-    payload = {
-        "model": OLLAMA_MODEL,
-        "messages": [
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        ],
-        "stream": False,
-    }
-
-    headers = {"Content-Type": "application/json"}
-
-    # Authentication is only required when using Ollama Cloud.
-    if OLLAMA_API_KEY:
-        headers["Authorization"] = f"Bearer {OLLAMA_API_KEY}"
-
-    request = urllib.request.Request(
-        url=f"{OLLAMA_BASE_URL.rstrip('/')}/api/chat",
-        data=json.dumps(payload).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
+        raise AIServiceError("Gemini API key is not configured.", 503)
 
     try:
-        with urllib.request.urlopen(
-            request,
-            timeout=OLLAMA_TIMEOUT_SECONDS,
-        ) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        client = genai.Client(api_key=GEMINI_API_KEY)
 
-        message = result.get("message") or {}
-        reply = (message.get("content") or "").strip()
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+        )
+
+        reply = (response.text or "").strip()
 
         if not reply:
             raise AIServiceError(
-                "The AI returned an empty response. Please try again.",
+                "Gemini returned an empty response. Please try again.",
                 503,
             )
 
@@ -79,31 +47,9 @@ def generate_ai_response(prompt: str) -> str:
     except AIServiceError:
         raise
 
-    except (socket.timeout, TimeoutError) as error:
-        print("OLLAMA TIMEOUT:", str(error)[:300])
+    except Exception as error:
+        print("GEMINI API ERROR:", type(error).__name__, str(error)[:300])
         raise AIServiceError(
-            "The AI took too long to respond. Please try again.",
-            504,
-        ) from error
-
-    except urllib.error.HTTPError as error:
-        details = error.read().decode("utf-8", errors="replace")
-        print("OLLAMA HTTP ERROR:", error.code, details[:300])
-        raise AIServiceError(
-            "The AI service returned an error. Check your Ollama configuration.",
-            503,
-        ) from error
-
-    except urllib.error.URLError as error:
-        print("OLLAMA CONNECTION ERROR:", str(error)[:300])
-        raise AIServiceError(
-            "Cannot connect to the AI service. Check your Ollama configuration.",
-            503,
-        ) from error
-
-    except (json.JSONDecodeError, OSError, ValueError, TypeError, AttributeError) as error:
-        print("OLLAMA ERROR:", type(error).__name__, str(error)[:300])
-        raise AIServiceError(
-            "Something went wrong while generating the AI response.",
+            "Gemini could not generate a response. Please try again.",
             503,
         ) from error

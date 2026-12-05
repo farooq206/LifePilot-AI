@@ -16,25 +16,8 @@ load_dotenv(dotenv_path=ENV_FILE, override=APP_ENV != "production")
 APP_NAME = "LifePilot AI"
 DEBUG = APP_ENV != "production"
 
-# Local Ollama AI configuration
-OLLAMA_BASE_URL = os.getenv(
-    "OLLAMA_BASE_URL",
-    "http://127.0.0.1:11434"
-).strip().rstrip("/")
-
-OLLAMA_API_KEY = os.getenv(
-    "OLLAMA_API_KEY",
-    ""
-).strip()
-
-OLLAMA_MODEL = os.getenv(
-    "OLLAMA_MODEL",
-    "llama3.2:3b"
-).strip()
-
-OLLAMA_TIMEOUT_SECONDS = int(
-    os.getenv("OLLAMA_TIMEOUT_SECONDS", "180")
-)
+# Google Gemini configuration
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 
 # Frontend URLs allowed to access the backend
 CORS_ORIGINS = [
@@ -56,7 +39,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = int(
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
 
-# Cookies and JWTs must never run with a missing or weak signing key.
+# Require a strong signing key.
 if len(AUTH_SECRET_KEY) < 32:
     raise RuntimeError(
         "AUTH_SECRET_KEY must contain at least 32 characters. Set it in the environment."
@@ -64,10 +47,12 @@ if len(AUTH_SECRET_KEY) < 32:
 
 # Credentialed CORS cannot safely use a wildcard origin.
 if "*" in CORS_ORIGINS:
-    raise RuntimeError("CORS_ORIGINS must list exact origins; wildcard CORS is not allowed.")
+    raise RuntimeError(
+        "CORS_ORIGINS must list exact origins; wildcard CORS is not allowed."
+    )
 
 if APP_ENV == "production":
     if not any(origin.startswith("https://") for origin in CORS_ORIGINS):
-        raise RuntimeError("Production CORS_ORIGINS must include the HTTPS frontend origin.")
-    if OLLAMA_BASE_URL.lower().startswith(("http://127.0.0.1", "http://localhost")):
-        raise RuntimeError("Production AI must use a hosted endpoint, not localhost.")
+        raise RuntimeError(
+            "Production CORS_ORIGINS must include the HTTPS frontend origin."
+        )
