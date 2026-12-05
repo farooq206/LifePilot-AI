@@ -22,6 +22,11 @@ OLLAMA_BASE_URL = os.getenv(
     "http://127.0.0.1:11434"
 ).strip().rstrip("/")
 
+OLLAMA_API_KEY = os.getenv(
+    "OLLAMA_API_KEY",
+    ""
+).strip()
+
 OLLAMA_MODEL = os.getenv(
     "OLLAMA_MODEL",
     "llama3.2:3b"

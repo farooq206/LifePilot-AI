@@ -1,5 +1,5 @@
 
-"""Local AI service powered by Ollama."""
+"""AI service powered by local Ollama or Ollama Cloud."""
 
 import json
 import socket
@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 
 from app.core.config import (
+    OLLAMA_API_KEY,
     OLLAMA_BASE_URL,
     OLLAMA_MODEL,
     OLLAMA_TIMEOUT_SECONDS,
@@ -28,24 +29,32 @@ def is_configured() -> bool:
 
 
 def generate_ai_response(prompt: str) -> str:
-    """Generate a response using the locally running Ollama model."""
+    """Generate a response using local Ollama or Ollama Cloud."""
 
     if not is_configured():
-        raise AIServiceError(
-            "Local AI is not configured correctly.",
-            503,
-        )
+        raise AIServiceError("AI service is not configured correctly.", 503)
 
     payload = {
         "model": OLLAMA_MODEL,
-        "prompt": prompt,
+        "messages": [
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ],
         "stream": False,
     }
 
+    headers = {"Content-Type": "application/json"}
+
+    # Authentication is only required when using Ollama Cloud.
+    if OLLAMA_API_KEY:
+        headers["Authorization"] = f"Bearer {OLLAMA_API_KEY}"
+
     request = urllib.request.Request(
-        url=f"{OLLAMA_BASE_URL}/api/generate",
+        url=f"{OLLAMA_BASE_URL.rstrip('/')}/api/chat",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
 
@@ -56,11 +65,12 @@ def generate_ai_response(prompt: str) -> str:
         ) as response:
             result = json.loads(response.read().decode("utf-8"))
 
-        reply = (result.get("response") or "").strip()
+        message = result.get("message") or {}
+        reply = (message.get("content") or "").strip()
 
         if not reply:
             raise AIServiceError(
-                "The local AI returned an empty response. Please try again.",
+                "The AI returned an empty response. Please try again.",
                 503,
             )
 
@@ -80,18 +90,18 @@ def generate_ai_response(prompt: str) -> str:
         details = error.read().decode("utf-8", errors="replace")
         print("OLLAMA HTTP ERROR:", error.code, details[:300])
         raise AIServiceError(
-            "The local AI service returned an error. Check that Ollama is running and the model is installed.",
+            "The AI service returned an error. Check your Ollama configuration.",
             503,
         ) from error
 
     except urllib.error.URLError as error:
         print("OLLAMA CONNECTION ERROR:", str(error)[:300])
         raise AIServiceError(
-            "Cannot connect to Ollama. Make sure Ollama is running on this computer.",
+            "Cannot connect to the AI service. Check your Ollama configuration.",
             503,
         ) from error
 
-    except (json.JSONDecodeError, OSError, ValueError) as error:
+    except (json.JSONDecodeError, OSError, ValueError, TypeError, AttributeError) as error:
         print("OLLAMA ERROR:", type(error).__name__, str(error)[:300])
         raise AIServiceError(
             "Something went wrong while generating the AI response.",
